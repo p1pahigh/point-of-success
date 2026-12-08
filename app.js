@@ -34,17 +34,11 @@
     all: ["Все", "All", "Tutti"],
     hw_sub: ["Сдавайте работы и смотрите оценки с комментариями", "Hand in work and see grades with comments", "Consegna i compiti e vedi voti e commenti"],
     math_keyboard: ["Математическая клавиатура", "Math keyboard", "Tastiera matematica"],
-    math_basic: ["Основные", "Basic", "Base"],
-    math_functions: ["Функции", "Functions", "Funzioni"],
-    math_trig: ["Тригонометрия", "Trigonometry", "Trigonometria"],
-    math_calculus: ["Матанализ", "Calculus", "Analisi"],
-    math_symbols: ["Другие знаки", "More symbols", "Altri simboli"],
     math_left: ["Курсор влево", "Move cursor left", "Sposta a sinistra"],
     math_right: ["Курсор вправо", "Move cursor right", "Sposta a destra"],
     math_slot: ["Следующее поле в формуле", "Next slot in formula", "Prossimo campo nella formula"],
     math_erase: ["Удалить символ", "Delete character", "Elimina carattere"],
     math_line: ["Новая строка", "New line", "Nuova riga"],
-    math_matrix: ["Матрица", "Matrix", "Matrice"],
     math_incomplete: ["Заполните пустые поля □ в формуле.", "Fill the empty □ slots in the formula.", "Compila i campi vuoti □ nella formula."],
     grades_sub: ["Оценки, посещаемость и прогресс по предметам", "Grades, attendance and progress by subject", "Voti, presenze e progressi per materia"],
     grades_overview: ["Общий прогресс", "Progress overview", "Panoramica dei progressi"],
@@ -1457,40 +1451,25 @@
     return answerOptions(expected, math).map(normalize).filter(Boolean).includes(normalize(given));
   }
 
-  const MATH_KEYS = {
-    basic: ["7", "8", "9", "+", "−", "×", "4", "5", "6", "÷", "□/□", ["( )", "(□)"],
-      "1", "2", "3", "=", "≠", ["√□", "√(□)"], "0", ",", ".", "<", ">", ["□ˣ", "□^(□)"], "x", "y", "z", "≤", "≥", "²"],
-    functions: ["|□|", "f(□)", ["log₁₀", "log₁₀(□)"], ["log₂", "log₂(□)"], ["logₐ", "log_(□)(□)"], ["ln", "ln(□)"],
-      ["exp", "exp(□)"], "e", "π", "i", "!", ["□ₙ", "□_(□)"], ["∛□", "∛(□)"], ["ⁿ√□", "□√(□)"],
-      ["A(n,k)", "A(□,□)"], ["P(n)", "P(□)"], ["C(n,k)", "C(□,□)"], ["▦", "[[□,□],[□,□]]", "math_matrix"],
-      ["det", "det([[□,□],[□,□]])"], ["sign", "sign(□)"], "z̄", ["f(x,y)", "f(□,□)"]],
-    trig: [["sin", "sin(□)"], ["cos", "cos(□)"], ["tan", "tan(□)"], ["cot", "cot(□)"], ["sec", "sec(□)"], ["csc", "csc(□)"],
-      ["arcsin", "arcsin(□)"], ["arccos", "arccos(□)"], ["arctan", "arctan(□)"], ["arccot", "arccot(□)"], ["arcsec", "arcsec(□)"], ["arccsc", "arccsc(□)"],
-      ["sinh", "sinh(□)"], ["cosh", "cosh(□)"], ["tanh", "tanh(□)"], ["coth", "coth(□)"], ["sech", "sech(□)"], ["csch", "csch(□)"],
-      ["arsinh", "arsinh(□)"], ["arcosh", "arcosh(□)"], ["artanh", "artanh(□)"], ["arcoth", "arcoth(□)"],
-      "°", "′", "″", "rad", "π", "θ", "α", "β"],
-    calculus: [["lim", "lim_(□→□)(□)"], ["lim⁺", "lim_(□→□⁺)(□)"], ["lim⁻", "lim_(□→□⁻)(□)"],
-      ["∫", "∫(□) dx"], ["∫ₐᵇ", "∫_(□)^(□)(□) d□"], ["∫ d□", "∫(□) d□"], ["d/dx", "d/dx(□)"], ["d/d□", "d/d□(□)"],
-      ["dⁿ/dxⁿ", "d^(□)/dx^(□)(□)"], "dy/dx", "dx", "dy", "y′", "f″", "∞", ["Σ", "∑_(□=□)^(□)(□)"], ["Π", "∏_(□=□)^(□)(□)"], "∂", "Δ", "→", "aₙ", "…"],
-    symbols: ["±", "∓", "≈", "≡", "∝", "%", "∈", "∉", "⊂", "⊆", "∪", "∩", "∅", "ℕ", "ℤ", "ℚ", "ℝ", "ℂ",
-      "∀", "∃", "⇒", "⇔", "∠", "⊥", "∥", "△", "α", "β", "γ", "λ", "μ", "σ", "φ", "ω", "³", ";",
-      ["[ ]", "[□]"], ["{ }", "{□}"], ["(a;b)", "(□;□)"], ["[a;b]", "[□;□]"]]
-  };
+  const MATH_KEYS = [
+    "□/□", ["□ˣ", "□^(□)"], ["√□", "√(□)"], ["logₐ", "log_(□)(□)"], ["ln", "ln(□)"], "|□|",
+    ["sin", "sin(□)"], ["cos", "cos(□)"], ["tan", "tan(□)"], ["cot", "cot(□)"], "π", "°",
+    "7", "8", "9", "÷", "≤", "≥",
+    "4", "5", "6", "×", "<", ">",
+    "1", "2", "3", "−", "=", "x",
+    "0", ",", ["( )", "(□)"], "+", "±", "y"
+  ];
   const MATH_TOOLS = [["left", "←"], ["right", "→"], ["slot", "□↦"], ["erase", "⌫"]];
   const MATH_SLOT = "□";
   let openMathField = null;
-  function mathKeysHtml(group) {
-    return MATH_KEYS[group].map(function (key, index) {
+  function mathKeysHtml() {
+    return MATH_KEYS.map(function (key, index) {
       const label = Array.isArray(key) ? key[0] : key;
-      const name = Array.isArray(key) && key[2] ? ' aria-label="' + t(key[2]) + '" title="' + t(key[2]) + '"' : "";
-      return '<button type="button" class="math-key" data-act="mathKey" data-id="' + index + '"' + name + '>' + esc(label) + '</button>';
+      return '<button type="button" class="math-key" data-act="mathKey" data-id="' + index + '">' + esc(label) + '</button>';
     }).join("");
   }
   function mathField(field, id, multiline) {
     const label = t("math_keyboard"), panel = "math-panel-" + esc(id);
-    const tabs = Object.keys(MATH_KEYS).map(function (group, index) {
-      return '<button type="button" data-act="mathGroup" data-id="' + group + '" aria-pressed="' + (index === 0) + '">' + t("math_" + group) + '</button>';
-    }).join("");
     const tools = (multiline ? MATH_TOOLS.concat([["line", "↵"]]) : MATH_TOOLS).map(function (tool) {
       const name = t("math_" + tool[0]);
       return '<button class="math-key" type="button" data-act="mathEdit" data-id="' + tool[0] + '" aria-label="' + name + '" title="' + name + '">' + tool[1] + '</button>';
@@ -1499,7 +1478,7 @@
       '<button class="math-toggle" type="button" data-act="mathToggle" aria-label="' + label + '" title="' + label + '" aria-expanded="false" aria-controls="' + panel + '">' + icon("keyboard") + '</button></div>' +
       '<div class="math-panel" id="' + panel + '" role="group" aria-label="' + label + '" hidden>' +
       '<div class="math-panel-head"><b>' + label + '</b><button type="button" class="math-close" data-act="mathClose" aria-label="' + t("close") + '" title="' + t("close") + '">×</button></div>' +
-      '<div class="math-groups">' + tabs + '</div><div class="math-keys" data-group="basic">' + mathKeysHtml("basic") + '</div>' +
+      '<div class="math-keys">' + mathKeysHtml() + '</div>' +
       '<div class="math-tools">' + tools + '</div></div></div>';
   }
   function closeMathField(refocus) {
@@ -2818,17 +2797,8 @@
       focusMathInput(input, input.selectionStart, input.selectionEnd);
     },
     mathClose: function () { closeMathField(true); },
-    mathGroup: function (group, node) {
-      const panel = node.closest(".math-panel");
-      panel.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
-      node.setAttribute("aria-pressed", "true");
-      const keys = panel.querySelector(".math-keys");
-      keys.dataset.group = group;
-      keys.innerHTML = mathKeysHtml(group);
-    },
-    mathKey: function (id, node) {
-      const group = node.closest(".math-keys").dataset.group;
-      const key = MATH_KEYS[group][id];
+    mathKey: function (id) {
+      const key = MATH_KEYS[id];
       insertMath(openMathField.querySelector("input, textarea"), Array.isArray(key) ? key[1] : key);
     },
     mathEdit: function (action) { editMath(openMathField.querySelector("input, textarea"), action); },
