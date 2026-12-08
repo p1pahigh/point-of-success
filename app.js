@@ -474,6 +474,7 @@
     w_untitled: ["Онлайн-занятие", "Online class", "Lezione online"],
     /* банк заданий */
     nav_bank: ["Банк заданий", "Task bank", "Banca esercizi"],
+    nav_mistakes: ["Работа над ошибками", "Review mistakes", "Rivedi gli errori"],
     /* карточка ученика во всплывающем окне (23 ноября 2026) */
     sc_open: ["Открыть карточку ученика", "Open student card", "Apri la scheda dello studente"],
     sc_name: ["Имя", "Name", "Nome"],
@@ -652,7 +653,7 @@
     teacher: { name: "Мария Иванова", email: "teacher@demo.ru" }
   };
   const NAV = {
-    student: [["dashboard", "nav_home"], ["schedule", "nav_schedule"], ["lesson", "nav_lesson"], ["courses", "nav_courses"], ["homework", "nav_hw"], ["bank", "nav_bank"], ["grades", "nav_grades"], ["settings", "nav_settings"]],
+    student: [["dashboard", "nav_home"], ["schedule", "nav_schedule"], ["lesson", "nav_lesson"], ["courses", "nav_courses"], ["homework", "nav_hw"], ["bank", "nav_bank"], ["mistakes", "nav_mistakes"], ["grades", "nav_grades"], ["settings", "nav_settings"]],
     teacher: [["dashboard", "nav_home"], ["schedule", "nav_schedule"], ["lesson", "nav_lesson"], ["content", "nav_content"], ["library", "nav_library"], ["bank", "nav_bank"], ["review", "nav_review"], ["progress", "nav_grades"], ["settings", "nav_settings"]]
   };
 
@@ -707,7 +708,7 @@
     b_input: "M3 7h18v10H3zM7 10v4",
     b_open: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5"
   };
-  function icon(name) { return "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"" + ICONS[name] + "\"/></svg>"; }
+  function icon(name) { return "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"" + ICONS[name === "mistakes" ? "alert" : name] + "\"/></svg>"; }
 
   /* ---------- курсы: данные (22 ноября 2026) ----------
      Курс принадлежит преподавателю (owner), привязан к предмету и группам. Ученик видит опубликованные курсы своих групп.
@@ -2426,7 +2427,7 @@
         t("bank_set_" + set.id) + ' · ' + esc(bankGroupName(set, bankGroup(q))) + '</span><span>' +
         esc(q.text) + '</span></span><span class="mrow-go">' + icon("chevron") + '</span></a></li>';
     }).join("");
-    return '<a class="back" href="' + go("bank") + '">' + t("nav_bank") + '</a>' + head(t(title), "") +
+    return '<a class="back" href="' + go("bank") + '">' + t("nav_bank") + '</a>' + head(t(filter === "wrong" ? "nav_mistakes" : title), "") +
       '<section class="card">' + (rows ? '<ul class="mlist">' + rows + '</ul>' : '<p class="empty">' + t(empty) + '</p>') + '</section>';
   }
   function viewSBank() {
@@ -2446,7 +2447,7 @@
         return "<li><a class=\"mrow\" href=\"" + go("bank", s[0] + "_wrong") + "\"><span class=\"mrow-ico\">" + icon("alert") + "</span><span class=\"mrow-main\"><b>" + esc(s[1]) + "</b><span>" + t("bank_set_" + s[0]) + "</span></span><span class=\"tag tag--todo\">" + topics[k] + " " + t("bank_errors_n") + "</span><span class=\"mrow-go\">" + icon("chevron") + "</span></a></li>";
       }).join("");
       return head(t("nav_bank"), t("bank_sub")) +
-        stats([stat("star", "good", all.right, t("bank_right_lc"), go("bank", "right")), stat("progress", "wine", pctOf(all.right, all.tried) + "%", t("bank_accuracy")), stat("alert", "accent", all.wrong, t("bank_to_fix"), go("bank", "wrong")), stat("heart", "gold", state.bank.filter(function (q) { return matchesBankFilter(q, "fav"); }).length, t("bank_favs"), go("bank", "fav"))]) +
+        stats([stat("star", "good", all.right, t("bank_right_lc"), go("bank", "right")), stat("progress", "wine", pctOf(all.right, all.tried) + "%", t("bank_accuracy")), stat("alert", "accent", all.wrong, t("bank_to_fix"), go("mistakes")), stat("heart", "gold", state.bank.filter(function (q) { return matchesBankFilter(q, "fav"); }).length, t("bank_favs"), go("bank", "fav"))]) +
         "<div class=\"cgrid\">" + cards + "</div>" + (weak ? "<section class=\"card\">" + cardHead(t("bank_weak")) + "<ul class=\"mlist\">" + weak + "</ul></section>" : "");
     }
     const special = { all: t("bank_all"), right: t("bank_correct_tasks"), wrong: t("bank_errors"), fav: t("bank_favs") };
@@ -2719,11 +2720,11 @@
     dashboard: function () { return role === "teacher" ? homeTeacher() : account && !account.package ? homeNew() : homeStudent(); },
     schedule: viewSchedule, lesson: viewLesson, settings: viewSettings,
     courses: viewCourses, catalog: viewCourses, "course-info": viewCourseInfo, sample: viewSample, course: viewCourse, learn: viewLearn,
-    homework: viewHomework, grades: viewGrades, report: viewReport,
+    homework: viewHomework, mistakes: function () { return bankFilteredView("wrong"); }, grades: viewGrades, report: viewReport,
     diag: viewDiag, plans: viewPlans, pay: viewPay,
     content: viewContent, bank: function () { return role === "teacher" ? viewTBank() : viewSBank(); }, review: viewReview, progress: viewProgress, tcourse: viewTCourse, build: viewBuild, preview: viewPreview, library: viewLibrary
   };
-  const ROLE_PAGES = { student: ["courses", "catalog", "course-info", "sample", "course", "learn", "homework", "grades", "report", "diag", "plans", "pay"], teacher: ["content", "review", "progress", "tcourse", "build", "preview", "library"] };
+  const ROLE_PAGES = { student: ["courses", "catalog", "course-info", "sample", "course", "learn", "homework", "mistakes", "grades", "report", "diag", "plans", "pay"], teacher: ["content", "review", "progress", "tcourse", "build", "preview", "library"] };
   const ACTIVE = { catalog: "courses", "course-info": "courses", sample: "courses", course: "courses", learn: "courses", tcourse: "content", build: "content", preview: "content", report: "grades", diag: "dashboard", plans: "dashboard", pay: "dashboard" };
   /* До оплаты доступны только запись, знакомство с курсами и настройки */
   const NEW_NAV = [["dashboard", "nav_home"], ["courses", "nav_courses"], ["settings", "nav_settings"]];
@@ -2766,7 +2767,7 @@
     const fresh = !!(account && !account.package);
     if (fresh ? NEW_PAGES.indexOf(page) < 0 : SETUP_PAGES.indexOf(page) >= 0) page = "dashboard";
     param = page === "homework" ? parts.slice(2, 4).join("/") : parts[2] || "";
-    const current = ACTIVE[page] || page;
+    const current = role === "student" && page === "bank" && param === "wrong" ? "mistakes" : ACTIVE[page] || page;
     const nav = fresh ? NEW_NAV : NAV[role];
     const tabList = fresh ? ["dashboard"] : TABS[role];
     /* колонка слева: по умолчанию только значки, при наведении мыши выезжает с названиями (22 ноября 2026, просьба друга) */

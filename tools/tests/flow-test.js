@@ -238,13 +238,16 @@ var sb = boot(bs, "#student/bank");
 ok(sb.html().indexOf("Банк заданий") >= 0 && sb.html().indexOf("#student/bank/math-pro") >= 0 && sb.html().indexOf("#student/bank/it") >= 0, "у ученицы раздел «Банк заданий» с предметами");
 ok(sb.html().indexOf("Где вы чаще ошибаетесь") >= 0, "статистика: где чаще ошибается");
 var bankStats = sb.html().split('<div class="stats">')[1].split('<div class="cgrid">')[0];
-ok(["right", "wrong", "fav"].every(function (filter) { return bankStats.includes('href="#student/bank/' + filter + '"'); }) &&
+ok(["bank/right", "mistakes", "bank/fav"].every(function (route) { return bankStats.includes('href="#student/' + route + '"'); }) &&
   bankStats.includes('<div class="stat">'), "три карточки банка ведут к спискам, точность остаётся показателем");
 sb.go("#student/bank/right");
 ok(sb.html().includes("#student/bank/math-pro_right_q1") && sb.html().includes("#student/bank/eng_right_q14") &&
   !sb.html().includes("#student/bank/math-pro_right_q2"), "верные ответы собраны по всем предметам");
 sb.go("#student/bank/wrong");
 ok(sb.html().includes("#student/bank/math-pro_wrong_q2") && !sb.html().includes("#student/bank/math-pro_wrong_q1"), "в разборе только ошибки");
+sb.go("#student/mistakes");
+ok(sb.html().includes('href="#student/mistakes" class="active" aria-current="page"') &&
+  sb.html().includes("Работа над ошибками</h1>") && sb.html().includes("#student/bank/math-pro_wrong_q2"), "пункт меню открывает работу над ошибками и выделяется");
 sb.go("#student/bank/fav");
 ok(sb.html().includes("_fav_q6") && !sb.html().includes("_fav_q1"), "избранное содержит сохранённые задания");
 sb.go("#student/bank/math-pro");
