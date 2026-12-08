@@ -41,6 +41,9 @@
     math_line: ["Новая строка", "New line", "Nuova riga"],
     math_incomplete: ["Заполните пустые поля □ в формуле.", "Fill the empty □ slots in the formula.", "Compila i campi vuoti □ nella formula."],
     grades_sub: ["Оценки, посещаемость и прогресс по предметам", "Grades, attendance and progress by subject", "Voti, presenze e progressi per materia"],
+    grades_all_subjects: ["Все предметы", "All subjects", "Tutte le materie"],
+    grades_bank_total: ["Все задания", "All tasks", "Tutti gli esercizi"],
+    grades_no_grades: ["Пока нет оценок", "No grades yet", "Ancora nessun voto"],
     grades_overview: ["Общий прогресс", "Progress overview", "Panoramica dei progressi"],
     grades_accuracy: ["Точность в банке заданий", "Question bank accuracy", "Precisione nella banca esercizi"],
     grades_all_time: ["За всё время", "All time", "Dall’inizio"],
@@ -1156,10 +1159,14 @@
     });
     return lessonsOn(d).concat(planItemsOn(d), own).sort(function (a, b) { return a.time.localeCompare(b.time); });
   }
-  function attendance(days) {
+  function attendance(days, includesSubject) {
     let attended = 0, total = 0;
     for (let i = 1; i <= days; i++) {
-      lessonsOn(day(-i)).forEach(function (l) { total++; if (l.status === "done") attended++; });
+      lessonsOn(day(-i)).forEach(function (l) {
+        if (includesSubject && !includesSubject(l.course)) return;
+        total++;
+        if (l.status === "done") attended++;
+      });
     }
     return total ? Math.round(attended / total * 100) : 0;
   }
@@ -1706,17 +1713,17 @@
         return "<div class=\"grades-axis grades-axis--" + directions[i] + "\"><span>" + m[0] + "</span><b>" + (m[1] === null ? "–" : m[1] + "%") + "</b></div>";
       }).join("") + "</div></section>";
   }
-  function gradesAccuracy(part, tasks) {
-    const count = bankCount(tasks.filter(function (q) { return Number(q.part) === part; }));
+  function gradesAccuracy(tasks, label, part) {
+    const count = bankCount(tasks);
     const pct = pctOf(count.right, count.tried);
     const subtitle = count.tried ? t("grades_accuracy_count").replace("{right}", count.right).replace("{total}", count.tried) : t("grades_no_answers");
-    return "<section class=\"card grades-accuracy grades-accuracy--" + part + "\"><h3>" + t("bank_part") + " " + part + "</h3>" +
+    return "<section class=\"card grades-accuracy" + (part ? " grades-accuracy--" + part : "") + "\"><h3>" + esc(label) + "</h3>" +
       "<div class=\"grades-ring\" style=\"--grade-pct:" + pct + "%\"><b>" + (count.tried ? pct + "%" : "–") + "</b></div><p class=\"muted small\">" + subtitle + "</p></section>";
   }
-  function gradesMonth(hw, numeric, bank, today, inMonth) {
+  function gradesMonth(hw, numeric, bank, today, inMonth, filter) {
     const done = state.done.filter(function (id) {
       const hit = findLesson(id);
-      if (!hit || hit.lesson.kind !== "lesson" || !canOpen(hit)) return false;
+      if (!hit || hit.lesson.kind !== "lesson" || !filter.includesSubject(hit.course.subject) || !canOpen(hit)) return false;
       const result = state.results[id];
       return inMonth(state.doneAt[id] || (result && result.date));
     }).length;
@@ -1726,8 +1733,9 @@
     const month = date(today, { month: "long" });
     const title = t("grades_month").replace("{month}", month.charAt(0).toLocaleUpperCase(LOCALES[state.lang]) + month.slice(1));
     return "<section class=\"card grades-month\"><h2>" + esc(title) + "</h2>" +
-      stats([stat("courses", "wine", done, t("grades_lessons_done"), go("courses")), stat("homework", "accent", submitted, t("grades_works_sent"), go("homework")),
-        stat("bank", "good", solved, t("grades_bank_done"), go("bank")), stat("grades", "gold", grades, t("grades_received"))]) + "</section>";
+      stats([stat("courses", "wine", done, t("grades_lessons_done"), go("courses", filter.subject)), stat("homework", "accent", submitted, t("grades_works_sent"), go("homework", filter.subject)),
+        stat("bank", "good", solved, t("grades_bank_done"), go("bank", filter.subject === "math" ? filter.mathSet : filter.subject)),
+        stat("grades", "gold", grades, t("grades_received"))]) + "</section>";
   }
   function gradesCourseProgress(courses) {
     const cards = courses.map(function (c) {
@@ -1743,50 +1751,79 @@
       (cards ? '<ul class="grades-courses">' + cards + '</ul>' : '<p class="empty">' + t("no_student_courses") + '</p>') + '</section>';
   }
 
+  function gradesFilter() {
+    const subjectKeys = { "ege-math-pro": "math", "ege-math-base": "math", "ege-eng": "eng", "lang-it": "it" };
+    const selected = account ? mySubjects() : null;
+    const subjects = Object.keys(COURSES).filter(function (key) {
+      return !selected || selected.some(function (id) { return subjectKeys[id] === key; });
+    });
+    const segments = param.split("/");
+    const subject = subjects.find(function (key) { return segments.includes(key); }) || "";
+    return {
+      subjects: subjects, subject: subject, month: segments.includes("month"),
+      mathSet: selected && selected.includes("ege-math-base") ? "math-base" : "math-pro",
+      includesSubject: function (key) { return subject ? key === subject : subjects.includes(key); }
+    };
+  }
+  function gradesLink(subject, month, pageName) { return go(pageName || "grades", [subject, month ? "month" : ""].filter(Boolean).join("/")); }
+
   function viewGrades() {
-    const rows = gradeRows();
+    const filter = gradesFilter(), subject = filter.subject;
+    const rows = gradeRows().filter(function (r) { return filter.includesSubject(r.course); });
     const numeric = rows.filter(function (r) { return typeof r.grade === "number"; });
-    const hw = myHw();
+    const hw = myHw().filter(function (h) { return filter.includesSubject(h.course); });
     const today = day(0), todayKey = iso(today), monthKey = todayKey.slice(0, 7);
     const inMonth = function (key) { return !!key && key.startsWith(monthKey + "-") && key <= todayKey; };
-    const monthTasks = state.bank.filter(function (q) { const p = state.bankProgress[q.id]; return p && inMonth(p.date); });
-    const subjectKeys = { "ege-math-pro": "math", "ege-math-base": "math", "ege-eng": "eng", "lang-it": "it" };
-    const selectedSubjects = account ? new Set(mySubjects().map(function (id) { return subjectKeys[id]; })) : null;
-    const courses = studentCourses().filter(function (c) { return !selectedSubjects || selectedSubjects.has(c.subject); });
-    const bank = bankCount(state.bank), materials = progress(courses);
-    const isMonth = param === "month";
-    const profile = (isMonth ? monthTasks : state.bank).filter(function (q) { return q.set === "math-pro"; });
+    const tasks = state.bank.filter(function (q) {
+      const set = bankSet(q.set);
+      return set && filter.includesSubject(set.subject) && (!account || set.subject !== "math" || set.id === filter.mathSet);
+    });
+    const monthTasks = tasks.filter(function (q) { const p = state.bankProgress[q.id]; return p && inMonth(p.date); });
+    const courses = studentCourses().filter(function (c) { return filter.includesSubject(c.subject); });
+    const bank = bankCount(tasks), materials = progress(courses);
+    const bankPeriod = filter.month ? monthTasks : tasks;
+    const showParts = (!subject || subject === "math") && filter.subjects.includes("math") && filter.mathSet === "math-pro";
+    const rings = showParts ? [1, 2].map(function (part) {
+      return gradesAccuracy(bankPeriod.filter(function (q) { return q.set === "math-pro" && Number(q.part) === part; }), t("bank_part") + " " + part, part);
+    }).join("") : gradesAccuracy(bankPeriod, subject ? COURSES[subject].short : t("grades_bank_total"));
     const metrics = [
       [t("grades_course_progress"), materials.total ? pctOf(materials.done, materials.total) : null],
       [t("hw_handed"), hw.length ? pctOf(hw.filter(function (h) { return h.status !== "todo"; }).length, hw.length) : null],
-      [t("attendance_30"), attendance(30)],
+      [t("attendance_30"), attendance(30, filter.includesSubject)],
       [t("grades_bank_accuracy"), bank.tried ? pctOf(bank.right, bank.tried) : null]
     ];
-    const periods = chips([["", t("grades_all_time"), null, go("grades")], ["month", t("grades_this_month"), null, go("grades", "month")]], isMonth ? "month" : "");
+    const periods = chips([["", t("grades_all_time"), null, gradesLink(subject, false)], ["month", t("grades_this_month"), null, gradesLink(subject, true)]], filter.month ? "month" : "");
+    const subjectTabs = chips([["", t("grades_all_subjects"), null, gradesLink("", filter.month)]].concat(filter.subjects.map(function (key) {
+      return [key, COURSES[key].short, null, gradesLink(key, filter.month)];
+    })), subject);
     const trend = numeric.length ? "<p class=\"muted small\">" + t("grades_point_count") + "</p>" + gradeChart(numeric.slice(0, 10)) : "<p class=\"muted\">" + t("grades_numeric_empty") + "</p>";
-    const subjects = Object.keys(COURSES).map(function (k) {
+    const subjects = filter.subjects.filter(filter.includesSubject).map(function (k) {
       const mine = rows.filter(function (r) { return r.course === k; });
       return "<li><span class=\"sub-name\"><b>" + esc(COURSES[k].name) + "</b><span>" + t("grades_list") + ": " + mine.length + "</span></span><span class=\"sub-avg\">" + average(mine) + "</span>" + mini(t("hw_short"), hwProgress(k).percent) + "</li>";
     }).join("");
-    return head(t("nav_grades"), t("grades_sub"), "<a class=\"btn btn--red\" href=\"" + go("report") + "\">" + t("make_report") + "</a>") +
+    return head(t("nav_grades"), t("grades_sub"), "<a class=\"btn btn--red\" href=\"" + gradesLink(subject, filter.month, "report") + "\">" + t("make_report") + "</a>") +
+      subjectTabs +
       gradesCourseProgress(courses) +
       "<div class=\"grades-overview\">" + gradesRadar(metrics) +
-      "<section class=\"card grades-bank\"><div class=\"grades-section-head\"><div><h2>" + t("grades_accuracy") + "</h2><p class=\"muted small\">" + t("grades_latest_accuracy") + "</p></div>" + periods +
-      "</div><div class=\"grades-rings\">" + gradesAccuracy(1, profile) + gradesAccuracy(2, profile) + "</div></section></div>" +
-      gradesMonth(hw, numeric, monthTasks, today, inMonth) +
+      "<section class=\"card grades-bank\"><div class=\"grades-section-head\"><div><h2>" + t("grades_accuracy") + "</h2>" +
+      (showParts ? "<p class=\"muted small\">" + t("grades_latest_accuracy") + "</p>" : "") + "</div>" + periods +
+      "</div><div class=\"grades-rings" + (showParts ? "" : " grades-rings--single") + "\">" + rings + "</div></section></div>" +
+      gradesMonth(hw, numeric, monthTasks, today, inMonth, filter) +
       "<section class=\"card grades-trend\"><div class=\"grades-section-head\"><h2>" + t("grades_trend") + "</h2>" +
       (numeric.length ? "<span class=\"tag\">" + t("avg") + " · " + average(numeric) + "</span>" : "") + "</div>" + trend + "</section>" +
       "<div class=\"grid side-main\"><section class=\"card\"><h2>" + t("by_subject") + "</h2><ul class=\"subs\">" + subjects + "</ul></section>" +
-      "<section class=\"card\"><h2>" + t("grades_list") + "</h2>" + gradesTable(rows) + "</section></div>";
+      "<section class=\"card\"><h2>" + t("grades_list") + "</h2>" + (rows.length ? gradesTable(rows) : "<p class=\"empty\">" + t("grades_no_grades") + "</p>") + "</section></div>";
   }
 
   let reportDays = 30;
   function viewReport() {
     const from = iso(day(-reportDays));
-    const rows = gradeRows().filter(function (r) { return r.date >= from; });
-    return "<div class=\"row between no-print\"><a class=\"back\" href=\"" + go("grades") + "\">" + t("back") + "</a><div class=\"row\"><label class=\"row small\">" + t("period") + " <select id=\"report-days\" style=\"width:auto\" data-change=\"reportDays\"><option value=\"30\"" + (reportDays === 30 ? " selected" : "") + ">" + t("days_30") + "</option><option value=\"90\"" + (reportDays === 90 ? " selected" : "") + ">" + t("days_90") + "</option></select></label><button class=\"btn btn--red\" type=\"button\" data-act=\"print\">" + t("save_pdf") + "</button></div></div>" +
+    const filter = gradesFilter();
+    const rows = gradeRows().filter(function (r) { return r.date >= from && filter.includesSubject(r.course); });
+    const reportSubject = filter.subject ? "<dt>" + t("subject") + "</dt><dd>" + esc(COURSES[filter.subject].short) + "</dd>" : "";
+    return "<div class=\"row between no-print\"><a class=\"back\" href=\"" + gradesLink(filter.subject, filter.month) + "\">" + t("back") + "</a><div class=\"row\"><label class=\"row small\">" + t("period") + " <select id=\"report-days\" style=\"width:auto\" data-change=\"reportDays\"><option value=\"30\"" + (reportDays === 30 ? " selected" : "") + ">" + t("days_30") + "</option><option value=\"90\"" + (reportDays === 90 ? " selected" : "") + ">" + t("days_90") + "</option></select></label><button class=\"btn btn--red\" type=\"button\" data-act=\"print\">" + t("save_pdf") + "</button></div></div>" +
       "<p class=\"muted small no-print\">" + t("report_hint") + "</p>" +
-      "<article class=\"doc\"><span class=\"logo\">" + LOGO + "</span><h2>" + t("report_title") + "</h2><dl><dt>" + t("student_name") + "</dt><dd>" + esc(PEOPLE.student.name) + "</dd><dt>" + t("period") + "</dt><dd>" + shortDate(day(-reportDays)) + " – " + shortDate(day(0)) + "</dd><dt>" + t("attendance") + "</dt><dd>" + attendance(reportDays) + "%</dd><dt>" + t("avg") + "</dt><dd>" + average(rows) + "</dd></dl><h3>" + t("last_grades") + "</h3>" + gradesTable(rows.slice(0, 10)) + "</article>";
+      "<article class=\"doc\"><span class=\"logo\">" + LOGO + "</span><h2>" + t("report_title") + "</h2><dl><dt>" + t("student_name") + "</dt><dd>" + esc(me().name) + "</dd>" + reportSubject + "<dt>" + t("period") + "</dt><dd>" + shortDate(day(-reportDays)) + " – " + shortDate(day(0)) + "</dd><dt>" + t("attendance") + "</dt><dd>" + attendance(reportDays, filter.includesSubject) + "%</dd><dt>" + t("avg") + "</dt><dd>" + average(rows) + "</dd></dl><h3>" + t("last_grades") + "</h3>" + gradesTable(rows.slice(0, 10)) + "</article>";
   }
 
   /* ---------- экраны: новый ученик до оплаты ---------- */
@@ -2766,7 +2803,7 @@
     }
     const fresh = !!(account && !account.package);
     if (fresh ? NEW_PAGES.indexOf(page) < 0 : SETUP_PAGES.indexOf(page) >= 0) page = "dashboard";
-    param = page === "homework" ? parts.slice(2, 4).join("/") : parts[2] || "";
+    param = ["homework", "grades", "report"].includes(page) ? parts.slice(2, 4).join("/") : parts[2] || "";
     const current = role === "student" && page === "bank" && param === "wrong" ? "mistakes" : ACTIVE[page] || page;
     const nav = fresh ? NEW_NAV : NAV[role];
     const tabList = fresh ? ["dashboard"] : TABS[role];

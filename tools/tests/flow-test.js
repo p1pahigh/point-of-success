@@ -109,6 +109,7 @@ app.go("#student/grades");
 var enrolledProgress = app.html().split('<ul class="grades-courses">')[1]?.split("</ul>")[0] || "";
 ok(enrolledProgress.indexOf("#student/course/c-math") >= 0 && enrolledProgress.indexOf("#student/course/c-it") >= 0 &&
   enrolledProgress.indexOf("#student/course/c-eng") < 0, "прогресс показывает только курсы по выбранным предметам");
+ok(!app.html().includes('href="#student/grades/eng"') && app.html().includes('href="#student/grades/it"'), "в переключателе только предметы ученика");
 app.go("#student/settings");
 ok(app.html().indexOf("Пакет обучения: Практика") >= 0 && app.html().indexOf("ivan@test.ru") >= 0, "в настройках видны почта и пакет");
 app.go("#student/plans");
@@ -407,6 +408,19 @@ ok(sg.html().indexOf("Верных ответов: 1 из 2") >= 0 && sg.html().
 ok(sg.html().indexOf("Динамика оценок") >= 0 && sg.html().indexOf("class=\"gchart\"") >= 0 && sg.html().indexOf("#student/report") >= 0, "график числовых оценок и отчёт доступны");
 sg.go("#student/grades/month");
 ok(sg.html().indexOf("Верных ответов: 1 из 1") >= 0 && sg.html().indexOf("Пока нет ответов") >= 0 && sg.html().indexOf("Верных ответов: 1 из 2") < 0, "за месяц учитываются только последние ответы в текущем месяце");
+sg.go("#student/grades/eng");
+var english = sg.html();
+ok(english.includes('href="#student/grades/eng" aria-current="page"') &&
+  english.includes("ЕГЭ по английскому") && english.includes("Работа на уроке: Conditionals") &&
+  !english.includes("ЕГЭ по математике: профиль") && !english.includes("Письменный опрос: passato prossimo") &&
+  !english.includes("Профильная математика · по последнему ответу"), "курсы, оценки и диаграммы отфильтрованы по английскому");
+sg.go("#student/grades/math/month");
+ok(sg.html().includes('href="#student/grades/math/month" aria-current="page"') &&
+  sg.html().includes('href="#student/grades/it/month"') && sg.html().includes("Верных ответов: 1 из 1") &&
+  !sg.html().includes("Верных ответов: 1 из 2"), "выбранные предмет и период сохраняются при переключениях");
+sg.go("#student/report/eng/month");
+ok(sg.html().includes(">Английский</dd>") && sg.html().includes('href="#student/grades/eng/month"') &&
+  sg.html().includes("Работа на уроке: Conditionals") && !sg.html().includes("Письменный опрос: passato prossimo"), "отчёт использует тот же предмет");
 delete gsData.doneAt;
 gs["tpos.demo.v3"] = JSON.stringify(gsData);
 sg = boot(gs, "#student/grades");
