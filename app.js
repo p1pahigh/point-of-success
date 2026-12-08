@@ -653,7 +653,7 @@
     teacher: { name: "Мария Иванова", email: "teacher@demo.ru" }
   };
   const NAV = {
-    student: [["dashboard", "nav_home"], ["schedule", "nav_schedule"], ["lesson", "nav_lesson"], ["courses", "nav_courses"], ["homework", "nav_hw"], ["bank", "nav_bank"], ["mistakes", "nav_mistakes"], ["grades", "nav_grades"], ["settings", "nav_settings"]],
+    student: [["dashboard", "nav_home"], ["schedule", "nav_schedule"], ["lesson", "nav_lesson"], ["courses", "nav_courses"], ["homework", "nav_hw"], ["mistakes", "nav_mistakes"], ["bank", "nav_bank"], ["grades", "nav_grades"], ["settings", "nav_settings"]],
     teacher: [["dashboard", "nav_home"], ["schedule", "nav_schedule"], ["lesson", "nav_lesson"], ["content", "nav_content"], ["library", "nav_library"], ["bank", "nav_bank"], ["review", "nav_review"], ["progress", "nav_grades"], ["settings", "nav_settings"]]
   };
 
