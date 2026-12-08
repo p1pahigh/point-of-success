@@ -1423,7 +1423,9 @@
     const equivalents = { "−": "-", "×": "*", "·": "*", "⋅": "*", "÷": "/", "⁄": "/", "∕": "/", "≤": "<=", "≥": ">=", "≠": "!=", "√": "sqrt" };
     const superscript = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻";
     const subscript = "₀₁₂₃₄₅₆₇₈₉";
-    return norm(s).replace(/[−×·⋅÷⁄∕≤≥≠√]/g, function (ch) { return equivalents[ch]; })
+    return norm(s).replace(/(^|[^a-z])(ctg|tg)(?=\()/g, function (_, prefix, name) {
+      return prefix + (name === "ctg" ? "cot" : "tan");
+    }).replace(/[−×·⋅÷⁄∕≤≥≠√]/g, function (ch) { return equivalents[ch]; })
       .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+/g, function (digits) {
         return "^" + Array.from(digits, function (ch) { return "0123456789+-"[superscript.indexOf(ch)]; }).join("");
       })
@@ -1453,7 +1455,7 @@
 
   const MATH_KEYS = [
     "□/□", ["□ˣ", "□^(□)"], ["√□", "√(□)"], ["logₐ", "log_(□)(□)"], ["ln", "ln(□)"], "|□|",
-    ["sin", "sin(□)"], ["cos", "cos(□)"], ["tan", "tan(□)"], ["cot", "cot(□)"], "π", "°",
+    ["sin", "sin(□)"], ["cos", "cos(□)"], ["tg", "tg(□)"], ["ctg", "ctg(□)"], "π", "°",
     "7", "8", "9", "÷", "≤", "≥",
     "4", "5", "6", "×", "<", ">",
     "1", "2", "3", "−", "=", "x",
