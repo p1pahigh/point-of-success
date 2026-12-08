@@ -33,6 +33,19 @@
     questions_n: ["вопр.", "questions", "domande"],
     all: ["Все", "All", "Tutti"],
     hw_sub: ["Сдавайте работы и смотрите оценки с комментариями", "Hand in work and see grades with comments", "Consegna i compiti e vedi voti e commenti"],
+    math_keyboard: ["Математическая клавиатура", "Math keyboard", "Tastiera matematica"],
+    math_basic: ["Основные", "Basic", "Base"],
+    math_functions: ["Функции", "Functions", "Funzioni"],
+    math_trig: ["Тригонометрия", "Trigonometry", "Trigonometria"],
+    math_calculus: ["Матанализ", "Calculus", "Analisi"],
+    math_symbols: ["Другие знаки", "More symbols", "Altri simboli"],
+    math_left: ["Курсор влево", "Move cursor left", "Sposta a sinistra"],
+    math_right: ["Курсор вправо", "Move cursor right", "Sposta a destra"],
+    math_slot: ["Следующее поле в формуле", "Next slot in formula", "Prossimo campo nella formula"],
+    math_erase: ["Удалить символ", "Delete character", "Elimina carattere"],
+    math_line: ["Новая строка", "New line", "Nuova riga"],
+    math_matrix: ["Матрица", "Matrix", "Matrice"],
+    math_incomplete: ["Заполните пустые поля □ в формуле.", "Fill the empty □ slots in the formula.", "Compila i campi vuoti □ nella formula."],
     grades_sub: ["Оценки, посещаемость и прогресс по предметам", "Grades, attendance and progress by subject", "Voti, presenze e progressi per materia"],
     grades_overview: ["Общий прогресс", "Progress overview", "Panoramica dei progressi"],
     grades_accuracy: ["Точность в банке заданий", "Question bank accuracy", "Precisione nella banca esercizi"],
@@ -649,6 +662,7 @@
   const TABS = { student: ["dashboard", "schedule", "courses", "homework"], teacher: ["dashboard", "schedule", "review", "content"] };
   const TAB_LABELS = { homework: "tab_hw", review: "tab_review" };
   const ICONS = {
+    keyboard: "M3 6h18v12H3zM6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 15h10",
     dashboard: "M3 11 12 4l9 7v9h-6v-6H9v6H3z",
     schedule: "M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 10h18M8 3v4M16 3v4",
     courses: "M6 3h14v16H6a2 2 0 0 0-2 2V5a2 2 0 0 1 2-2z",
@@ -1411,6 +1425,124 @@
       "<p class=\"muted small\">" + t("video_demo") + "</p>";
   }
   function norm(s) { return String(s == null ? "" : s).toLowerCase().replace(/ё/g, "е").replace(/,/g, ".").replace(/\s+/g, ""); }
+  function mathNorm(s) {
+    const equivalents = { "−": "-", "×": "*", "·": "*", "⋅": "*", "÷": "/", "⁄": "/", "∕": "/", "≤": "<=", "≥": ">=", "≠": "!=", "√": "sqrt" };
+    const superscript = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻";
+    const subscript = "₀₁₂₃₄₅₆₇₈₉";
+    return norm(s).replace(/[−×·⋅÷⁄∕≤≥≠√]/g, function (ch) { return equivalents[ch]; })
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+/g, function (digits) {
+        return "^" + Array.from(digits, function (ch) { return "0123456789+-"[superscript.indexOf(ch)]; }).join("");
+      })
+      .replace(/[₀₁₂₃₄₅₆₇₈₉]+/g, function (digits) {
+        return "_" + Array.from(digits, function (ch) { return subscript.indexOf(ch); }).join("");
+      })
+      .replace(/([_^])\(([+-]?(?:\d+(?:\.\d+)?|[a-z]))\)/g, "$1$2");
+  }
+  function answerOptions(expected, math) {
+    const text = String(expected || "");
+    if (!math) return text.split(";");
+    const options = [];
+    let start = 0, depth = 0;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if ("([{".includes(ch)) depth++;
+      if (")]}".includes(ch)) depth = Math.max(0, depth - 1);
+      if (ch === ";" && !depth) { options.push(text.slice(start, i)); start = i + 1; }
+    }
+    options.push(text.slice(start));
+    return options;
+  }
+  function acceptsAnswer(expected, given, math) {
+    const normalize = math ? mathNorm : norm;
+    return answerOptions(expected, math).map(normalize).filter(Boolean).includes(normalize(given));
+  }
+
+  const MATH_KEYS = {
+    basic: ["7", "8", "9", "+", "−", "×", "4", "5", "6", "÷", "□/□", ["( )", "(□)"],
+      "1", "2", "3", "=", "≠", ["√□", "√(□)"], "0", ",", ".", "<", ">", ["□ˣ", "□^(□)"], "x", "y", "z", "≤", "≥", "²"],
+    functions: ["|□|", "f(□)", ["log₁₀", "log₁₀(□)"], ["log₂", "log₂(□)"], ["logₐ", "log_(□)(□)"], ["ln", "ln(□)"],
+      ["exp", "exp(□)"], "e", "π", "i", "!", ["□ₙ", "□_(□)"], ["∛□", "∛(□)"], ["ⁿ√□", "□√(□)"],
+      ["A(n,k)", "A(□,□)"], ["P(n)", "P(□)"], ["C(n,k)", "C(□,□)"], ["▦", "[[□,□],[□,□]]", "math_matrix"],
+      ["det", "det([[□,□],[□,□]])"], ["sign", "sign(□)"], "z̄", ["f(x,y)", "f(□,□)"]],
+    trig: [["sin", "sin(□)"], ["cos", "cos(□)"], ["tan", "tan(□)"], ["cot", "cot(□)"], ["sec", "sec(□)"], ["csc", "csc(□)"],
+      ["arcsin", "arcsin(□)"], ["arccos", "arccos(□)"], ["arctan", "arctan(□)"], ["arccot", "arccot(□)"], ["arcsec", "arcsec(□)"], ["arccsc", "arccsc(□)"],
+      ["sinh", "sinh(□)"], ["cosh", "cosh(□)"], ["tanh", "tanh(□)"], ["coth", "coth(□)"], ["sech", "sech(□)"], ["csch", "csch(□)"],
+      ["arsinh", "arsinh(□)"], ["arcosh", "arcosh(□)"], ["artanh", "artanh(□)"], ["arcoth", "arcoth(□)"],
+      "°", "′", "″", "rad", "π", "θ", "α", "β"],
+    calculus: [["lim", "lim_(□→□)(□)"], ["lim⁺", "lim_(□→□⁺)(□)"], ["lim⁻", "lim_(□→□⁻)(□)"],
+      ["∫", "∫(□) dx"], ["∫ₐᵇ", "∫_(□)^(□)(□) d□"], ["∫ d□", "∫(□) d□"], ["d/dx", "d/dx(□)"], ["d/d□", "d/d□(□)"],
+      ["dⁿ/dxⁿ", "d^(□)/dx^(□)(□)"], "dy/dx", "dx", "dy", "y′", "f″", "∞", ["Σ", "∑_(□=□)^(□)(□)"], ["Π", "∏_(□=□)^(□)(□)"], "∂", "Δ", "→", "aₙ", "…"],
+    symbols: ["±", "∓", "≈", "≡", "∝", "%", "∈", "∉", "⊂", "⊆", "∪", "∩", "∅", "ℕ", "ℤ", "ℚ", "ℝ", "ℂ",
+      "∀", "∃", "⇒", "⇔", "∠", "⊥", "∥", "△", "α", "β", "γ", "λ", "μ", "σ", "φ", "ω", "³", ";",
+      ["[ ]", "[□]"], ["{ }", "{□}"], ["(a;b)", "(□;□)"], ["[a;b]", "[□;□]"]]
+  };
+  const MATH_TOOLS = [["left", "←"], ["right", "→"], ["slot", "□↦"], ["erase", "⌫"]];
+  const MATH_SLOT = "□";
+  let openMathField = null;
+  function mathKeysHtml(group) {
+    return MATH_KEYS[group].map(function (key, index) {
+      const label = Array.isArray(key) ? key[0] : key;
+      const name = Array.isArray(key) && key[2] ? ' aria-label="' + t(key[2]) + '" title="' + t(key[2]) + '"' : "";
+      return '<button type="button" class="math-key" data-act="mathKey" data-id="' + index + '"' + name + '>' + esc(label) + '</button>';
+    }).join("");
+  }
+  function mathField(field, id, multiline) {
+    const label = t("math_keyboard"), panel = "math-panel-" + esc(id);
+    const tabs = Object.keys(MATH_KEYS).map(function (group, index) {
+      return '<button type="button" data-act="mathGroup" data-id="' + group + '" aria-pressed="' + (index === 0) + '">' + t("math_" + group) + '</button>';
+    }).join("");
+    const tools = (multiline ? MATH_TOOLS.concat([["line", "↵"]]) : MATH_TOOLS).map(function (tool) {
+      const name = t("math_" + tool[0]);
+      return '<button class="math-key" type="button" data-act="mathEdit" data-id="' + tool[0] + '" aria-label="' + name + '" title="' + name + '">' + tool[1] + '</button>';
+    }).join("");
+    return '<div class="math-field"><div class="math-field-row">' + field +
+      '<button class="math-toggle" type="button" data-act="mathToggle" aria-label="' + label + '" title="' + label + '" aria-expanded="false" aria-controls="' + panel + '">' + icon("keyboard") + '</button></div>' +
+      '<div class="math-panel" id="' + panel + '" role="group" aria-label="' + label + '" hidden>' +
+      '<div class="math-panel-head"><b>' + label + '</b><button type="button" class="math-close" data-act="mathClose" aria-label="' + t("close") + '" title="' + t("close") + '">×</button></div>' +
+      '<div class="math-groups">' + tabs + '</div><div class="math-keys" data-group="basic">' + mathKeysHtml("basic") + '</div>' +
+      '<div class="math-tools">' + tools + '</div></div></div>';
+  }
+  function closeMathField(refocus) {
+    if (!openMathField) return;
+    const field = openMathField;
+    openMathField = null;
+    field.querySelector(".math-panel").hidden = true;
+    field.querySelector("input, textarea").removeAttribute("inputmode");
+    const toggle = field.querySelector(".math-toggle");
+    toggle.setAttribute("aria-expanded", "false");
+    if (refocus) toggle.focus();
+  }
+  function focusMathInput(input, start, end) {
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(start, end);
+  }
+  function insertMath(input, value) {
+    const start = input.selectionStart, end = input.selectionEnd;
+    const selected = input.value.slice(start, end);
+    if (selected && selected !== MATH_SLOT) value = value.replace(MATH_SLOT, function () { return selected; });
+    input.setRangeText(value, start, end, "end");
+    const slot = value.indexOf(MATH_SLOT);
+    if (slot < 0) focusMathInput(input, start + value.length, start + value.length);
+    else focusMathInput(input, start + slot, start + slot + 1);
+  }
+  function editMath(input, action) {
+    const start = input.selectionStart, end = input.selectionEnd;
+    const value = input.value;
+    if (action === "line") { insertMath(input, "\n"); return; }
+    if (action === "erase") {
+      const from = start === end ? Math.max(0, start - 1) : start;
+      input.setRangeText("", from, end, "start");
+      focusMathInput(input, from, from);
+      return;
+    }
+    if (action === "slot") {
+      const next = value.indexOf(MATH_SLOT, end), slot = next >= 0 ? next : value.indexOf(MATH_SLOT);
+      if (slot >= 0) focusMathInput(input, slot, slot + 1);
+      return;
+    }
+    const position = action === "left" ? Math.max(0, start - Number(start === end)) : Math.min(value.length, end + Number(start === end));
+    focusMathInput(input, position, position);
+  }
   /* пояснение преподавателя к заданию урока: ученик видит его только после ответа, как в банке заданий (23 ноября 2026) */
   function explainHtml(bl) { return String(bl.explain || "").trim() ? "<div class=\"bt-solution lexplain\"><b>" + t("bank_explain") + "</b>" + paragraphs(bl.explain) + "</div>" : ""; }
   function blockView(bl, ctx) {
@@ -1443,14 +1575,16 @@
     }
     if (bl.type === "input") {
       if (r) {
-        const ok = (String(bl.answer || "").split(";").map(norm).filter(Boolean)).indexOf(norm(ans)) >= 0;
-        return "<div class=\"q lblock\">" + qh + "<p class=\"" + (ok ? "right" : "wrong") + "\">" + t("your_answer") + ": " + esc(ans || t("no_answer")) + "</p>" + (ok ? "" : "<p>" + t("correct_answer") + ": " + esc(String(bl.answer).split(";")[0].trim()) + "</p>") + explainHtml(bl) + "</div>";
+        const ok = acceptsAnswer(bl.answer, ans, ctx.math);
+        return "<div class=\"q lblock\">" + qh + "<p class=\"" + (ok ? "right" : "wrong") + "\">" + t("your_answer") + ": " + esc(ans || t("no_answer")) + "</p>" + (ok ? "" : "<p>" + t("correct_answer") + ": " + esc(answerOptions(bl.answer, ctx.math)[0].trim()) + "</p>") + explainHtml(bl) + "</div>";
       }
-      return "<div class=\"q lblock\">" + qh + "<input type=\"text\" name=\"" + bl.id + "\" aria-label=\"" + esc(bl.q || t("ph_q")) + "\" autocomplete=\"off\"></div>";
+      const field = "<input type=\"text\" name=\"" + bl.id + "\" aria-label=\"" + esc(bl.q || t("ph_q")) + "\" autocomplete=\"off\">";
+      return "<div class=\"q lblock\">" + qh + (ctx.math ? mathField(field, bl.id) : field) + "</div>";
     }
     if (bl.type === "open") {
       if (r) return "<div class=\"q lblock\">" + qh + "<p class=\"open-answer\">" + esc(ans || t("no_answer")) + "</p><p class=\"muted small\">" + t("open_saved") + "</p>" + explainHtml(bl) + "</div>";
-      return "<div class=\"q lblock\">" + qh + "<textarea name=\"" + bl.id + "\" aria-label=\"" + esc(bl.q || t("ph_q")) + "\"></textarea></div>";
+      const field = "<textarea name=\"" + bl.id + "\" aria-label=\"" + esc(bl.q || t("ph_q")) + "\"></textarea>";
+      return "<div class=\"q lblock\">" + qh + (ctx.math ? mathField(field, bl.id, true) : field) + "</div>";
     }
     return "";
   }
@@ -1466,7 +1600,7 @@
       (l.kind === "exam" ? "<p class=\"muted small\">" + t("ex_due") + ": " + dueLabel(examDue(l)) + " · " + t("ex_pass") + ": " + esc(l.pass || 0) + "%</p>" : "") + "</div>";
     const graded = gradedBlocks(l).length;
     const hasTasks = blocksOf(l).some(function (bl) { return TASK_TYPES.indexOf(bl.type) >= 0; });
-    const ctx = { result: r };
+    const ctx = { result: r, math: hit.course.subject === "math" };
     if (r) {
       const list = lessonsOf(hit.course), next = list[list.indexOf(l) + 1];
       const pages = l.pages.map(function (p) { return "<section class=\"card lpage\">" + (p.title ? "<h2>" + esc(p.title) + "</h2>" : "") + p.blocks.map(function (bl) { return blockView(bl, ctx); }).join("") + "</section>"; }).join("");
@@ -2246,7 +2380,6 @@
       T("it", "B1", 0, "Congiuntivo", "Вставьте congiuntivo: Penso che lui ___ (avere) ragione.", "abbia", "После penso che нужен congiuntivo presente: che lui abbia.", "t-it", 17, 7)
     ];
   }
-  function bankAccepts(task, value) { return String(task.answer || "").split(";").map(norm).filter(Boolean).indexOf(norm(value)) >= 0; }
   function bankTasks(setId) { return state.bank.filter(function (q) { return q.set === setId; }); }
   function bankGroups(set) {
     const out = [];
@@ -2280,13 +2413,14 @@
     const locked = status === "right" || status === "wrong";
     const button = status === "wrong" ? "<button class=\"btn btn--red\" type=\"button\" data-act=\"bankRetry\" data-id=\"" + q.id + "\">" + t("bank_again") + "</button>" :
       status === "right" ? "<span class=\"bt-done\">" + icon("star") + t("bank_solved") + "</span>" : "<button class=\"btn btn--red\" type=\"submit\">" + t("bank_check") + "</button>";
-    const showSol = locked; /* пояснение только после ответа (просьба друга заказчика 22 ноября) */
-    const solution = showSol ? "<div class=\"bt-solution\"><b>" + t("bank_explain") + "</b>" + paragraphs(q.solution) + "<p class=\"bt-answer\">" + t("correct_answer") + ": <b>" + esc(String(q.answer).split(";")[0].trim()) + "</b></p></div>" : "";
+    const math = set.subject === "math";
+    const solution = locked ? "<div class=\"bt-solution\"><b>" + t("bank_explain") + "</b>" + paragraphs(q.solution) + "<p class=\"bt-answer\">" + t("correct_answer") + ": <b>" + esc(answerOptions(q.answer, math)[0].trim()) + "</b></p></div>" : "";
     const report = bankReportOpen === q.id ? "<form class=\"form bt-report\" data-form=\"bankReport\" data-id=\"" + q.id + "\"><label class=\"small\" for=\"rep-" + q.id + "\">" + t("bank_report_what") + "</label><textarea id=\"rep-" + q.id + "\" name=\"text\" required></textarea><div class=\"row\"><button class=\"btn btn--red btn--sm\" type=\"submit\">" + t("send") + "</button><button class=\"btn btn--line btn--sm\" type=\"button\" data-act=\"bankReport\" data-id=\"" + q.id + "\">" + t("cancel_edit") + "</button></div></form>" :
       bankThanks[q.id] ? "<p class=\"bt-thanks small\">" + t("bank_report_thanks") + "</p>" : "";
+    const field = "<input class=\"bt-input\" type=\"text\" name=\"answer\" value=\"" + esc(value) + "\" placeholder=\"" + t("bank_answer_ph") + "\" aria-label=\"" + t("bank_answer_ph") + "\" autocomplete=\"off\"" + (locked ? " readonly" : "") + ">";
     return "<article class=\"card bt bt--" + status + "\" id=\"bt-" + q.id + "\">" + tags + report + "<p class=\"bt-topic\">" + esc(q.topic) + "</p><p class=\"bt-label\">" + t("bank_enter") + "</p><div class=\"bt-text\">" + paragraphs(q.text) + "</div>" +
       (q.img ? "<img class=\"bt-img\" src=\"" + q.img + "\" alt=\"\">" : "") +
-      "<form class=\"bt-form\" data-form=\"bankAnswer\" data-id=\"" + q.id + "\"><input class=\"bt-input\" type=\"text\" name=\"answer\" value=\"" + esc(value) + "\" placeholder=\"" + t("bank_answer_ph") + "\" aria-label=\"" + t("bank_answer_ph") + "\" autocomplete=\"off\"" + (locked ? " readonly" : "") + "><div class=\"bt-row\">" + button +
+      "<form class=\"bt-form\" data-form=\"bankAnswer\" data-id=\"" + q.id + "\">" + (math && !locked ? mathField(field, q.id) + '<p class="auth-error" id="math-error-' + q.id + '" role="alert" hidden>' + t("math_incomplete") + '</p>' : field) + "<div class=\"bt-row\">" + button +
 "</div></form>" + solution + "</article>";
   }
   function viewSBank() {
@@ -2610,6 +2744,7 @@
   }
   function render(animate) {
     stopVideo();
+    closeMathField();
     document.documentElement.lang = state.lang;
     const parts = location.hash.slice(1).split("/");
     const session = load(SESSION_KEY);
@@ -2671,6 +2806,32 @@
   }
 
   const ACT = {
+    mathToggle: function (id, node) {
+      const field = node.closest(".math-field");
+      if (field === openMathField) { closeMathField(true); return; }
+      closeMathField();
+      openMathField = field;
+      field.querySelector(".math-panel").hidden = false;
+      node.setAttribute("aria-expanded", "true");
+      const input = field.querySelector("input, textarea");
+      input.setAttribute("inputmode", "none");
+      focusMathInput(input, input.selectionStart, input.selectionEnd);
+    },
+    mathClose: function () { closeMathField(true); },
+    mathGroup: function (group, node) {
+      const panel = node.closest(".math-panel");
+      panel.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+      node.setAttribute("aria-pressed", "true");
+      const keys = panel.querySelector(".math-keys");
+      keys.dataset.group = group;
+      keys.innerHTML = mathKeysHtml(group);
+    },
+    mathKey: function (id, node) {
+      const group = node.closest(".math-keys").dataset.group;
+      const key = MATH_KEYS[group][id];
+      insertMath(openMathField.querySelector("input, textarea"), Array.isArray(key) ? key[1] : key);
+    },
+    mathEdit: function (action) { editMath(openMathField.querySelector("input, textarea"), action); },
     toggleMore: function () {
       const sheet = document.getElementById("sheet");
       const open = sheet.hidden;
@@ -2890,6 +3051,7 @@
     },
     movePage: function (id) { const p = id.split("|"); moveIn(findLesson(p[0]).lesson.pages, p[1], p[2]); save(); render(); },
     lessonStep: function (id) {
+      closeMathField();
       const nodes = document.querySelectorAll(".lpage[data-step]");
       nodes.forEach(function (n) { n.hidden = n.dataset.step !== String(id); });
       const finish = document.querySelector(".lfinish");
@@ -3063,7 +3225,12 @@
     bankAnswer: function (form, data) {
       const q = find(state.bank, form.dataset.id), value = String(data.get("answer") || "").trim();
       if (!value) { focusOn("#bt-" + q.id + " .bt-input"); return; }
-      const prev = state.bankProgress[q.id], ok = bankAccepts(q, value);
+      const math = bankSet(q.set).subject === "math";
+      if (math && value.includes(MATH_SLOT)) {
+        document.getElementById("math-error-" + q.id).hidden = false;
+        return;
+      }
+      const prev = state.bankProgress[q.id], ok = acceptsAnswer(q.answer, value, math);
       state.bankProgress[q.id] = { status: ok ? "right" : "wrong", answer: value, tries: (prev ? prev.tries : 0) + 1, date: iso(day(0)) };
       q.stats = q.stats || { tries: 0, right: 0 };
       q.stats.tries++; if (ok) q.stats.right++;
@@ -3093,12 +3260,14 @@
     lesson: function (form, data) {
       const course = page === "sample" && publishedCourse();
       const hit = (page === "preview" || page === "learn") && findLesson(param);
+      const lessonCourse = course || (hit && hit.course);
+      const math = !!lessonCourse && lessonCourse.subject === "math";
       let l;
       if (course) l = sampleOf(course);
       else if (hit && (page === "preview" ? hit.course.owner === "teacher" : canOpen(hit) && !lockedUntil(hit.course, hit.lesson))) l = hit.lesson;
       if (!l || l.id !== form.dataset.id) return;
       const answers = {};
-      let score = 0, total = 0, missing = -1;
+      let score = 0, total = 0, missing = -1, incomplete = -1;
       l.pages.forEach(function (p, pi) {
         p.blocks.forEach(function (bl) {
           if (TASK_TYPES.indexOf(bl.type) < 0) return;
@@ -3114,17 +3283,20 @@
           } else {
             a = String(data.get(bl.id) || "").trim();
             if (!a && missing < 0) missing = pi;
+            if (math && a.includes(MATH_SLOT) && incomplete < 0) incomplete = pi;
             if (bl.type === "input" && String(bl.answer || "").trim()) {
               total++;
-              if (String(bl.answer).split(";").map(norm).filter(Boolean).indexOf(norm(a)) >= 0) score++;
+              if (acceptsAnswer(bl.answer, a, math)) score++;
             }
           }
           answers[bl.id] = a;
         });
       });
-      if (missing >= 0) {
+      if (missing >= 0 || incomplete >= 0) {
         const err = document.getElementById("lesson-error");
-        err.textContent = t("answer_all_page") + " " + (missing + 1) + ".";
+        err.textContent = incomplete >= 0
+          ? t("math_incomplete") + " " + t("page_of") + " " + (incomplete + 1) + "."
+          : t("answer_all_page") + " " + (missing + 1) + ".";
         err.hidden = false;
         return;
       }
@@ -3188,6 +3360,7 @@
   };
 
   document.addEventListener("click", function (event) {
+    if (openMathField && !openMathField.contains(event.target)) closeMathField();
     if (!event.target.closest || !event.target.closest(".plus-wrap, .user-wrap")) closeMenus();
     const node = event.target.closest("[data-act]");
     if (node) ACT[node.dataset.act](node.dataset.id, node);
@@ -3203,8 +3376,12 @@
     FORMS[form.dataset.form](form, new FormData(form));
   });
   document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && openMathField) { event.preventDefault(); closeMathField(true); return; }
     if ((event.key === "Enter" || event.key === " ") && event.target.matches("[role=button][data-act]")) { event.preventDefault(); event.target.click(); }
     if (event.key === "Escape") { closeMenus(); if (picker) { picker = ""; render(); } if (cardStudent) { cardStudent = ""; render(); } }
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if (openMathField && event.target.closest(".math-panel button:not(.math-close)")) event.preventDefault();
   });
   /* свои дела в расписании: перетаскивание на другой день */
   document.addEventListener("dragstart", function (event) {

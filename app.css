@@ -1001,6 +1001,42 @@ a.hrow { color: inherit; text-decoration: none; }
 .limage img { max-width: 100%; border-radius: 8px; }
 .lfile { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 8px; }
 .q input[type="text"], .q textarea { max-width: 36rem; }
+.math-field { display: grid; min-width: 0; max-width: 36rem; gap: .55rem; }
+.math-field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; }
+.math-toggle, .math-key, .math-groups button, .math-close {
+  appearance: none; display: grid; place-items: center; min-width: 0; padding: 0;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--fg);
+  font: inherit; cursor: pointer; touch-action: manipulation;
+}
+.math-toggle { width: 2.85rem; min-height: max(44px, 2.65rem); }
+.math-field-row textarea + .math-toggle { align-self: start; }
+.math-toggle svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; }
+.math-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); background: var(--band); }
+.math-panel {
+  display: grid; gap: .6rem; width: 100%; max-width: 36rem; padding: .7rem;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--band);
+}
+.math-panel-head { display: flex; align-items: center; justify-content: space-between; gap: .45rem; font-size: .875rem; }
+.math-close { flex: none; width: 2.25rem; min-height: 2.25rem; font-size: 1.15rem; }
+.math-groups { display: flex; flex-wrap: wrap; gap: .3rem; }
+.math-groups button { padding: .34rem .55rem; min-height: 2.15rem; font-size: .75rem; }
+.math-groups [aria-pressed="true"] { border-color: var(--wine); box-shadow: inset 0 0 0 1px var(--wine); color: var(--wine); font-weight: 600; }
+.math-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem; }
+.math-key { min-height: 2.5rem; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.math-tools { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .25rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.math-tools .math-key { background: transparent; font-size: 1em; }
+@media (hover: hover) {
+  .math-toggle:hover, .math-key:hover, .math-groups button:hover, .math-close:hover { border-color: var(--wine); }
+}
+@media (pointer: coarse) {
+  .math-key, .math-groups button, .math-close { min-height: 44px; }
+}
+@media (max-width: 470px) {
+  .math-keys { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 365px) {
+  .math-keys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .opts-result { display: grid; gap: .3rem; }
 .opts-result .is-right { color: var(--good); font-weight: 600; }
 .opts-result .is-wrong { color: var(--red); font-weight: 600; text-decoration: line-through; }
