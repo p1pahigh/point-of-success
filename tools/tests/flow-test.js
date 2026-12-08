@@ -237,6 +237,16 @@ var bs = { "tpos.session": JSON.stringify({ role: "student" }) };
 var sb = boot(bs, "#student/bank");
 ok(sb.html().indexOf("Банк заданий") >= 0 && sb.html().indexOf("#student/bank/math-pro") >= 0 && sb.html().indexOf("#student/bank/it") >= 0, "у ученицы раздел «Банк заданий» с предметами");
 ok(sb.html().indexOf("Где вы чаще ошибаетесь") >= 0, "статистика: где чаще ошибается");
+var bankStats = sb.html().split('<div class="stats">')[1].split('<div class="cgrid">')[0];
+ok(["right", "wrong", "fav"].every(function (filter) { return bankStats.includes('href="#student/bank/' + filter + '"'); }) &&
+  bankStats.includes('<div class="stat">'), "три карточки банка ведут к спискам, точность остаётся показателем");
+sb.go("#student/bank/right");
+ok(sb.html().includes("#student/bank/math-pro_right_q1") && sb.html().includes("#student/bank/eng_right_q14") &&
+  !sb.html().includes("#student/bank/math-pro_right_q2"), "верные ответы собраны по всем предметам");
+sb.go("#student/bank/wrong");
+ok(sb.html().includes("#student/bank/math-pro_wrong_q2") && !sb.html().includes("#student/bank/math-pro_wrong_q1"), "в разборе только ошибки");
+sb.go("#student/bank/fav");
+ok(sb.html().includes("_fav_q6") && !sb.html().includes("_fav_q1"), "избранное содержит сохранённые задания");
 sb.go("#student/bank/math-pro");
 ok(sb.html().indexOf("Задание 5") >= 0 && sb.html().indexOf("#student/bank/math-pro_all_q2") >= 0, "список номеров заданий ведёт к решению подряд");
 sb.go("#student/bank/math-pro_6");

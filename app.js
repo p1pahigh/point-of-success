@@ -599,6 +599,9 @@
     bank_errors: ["Ошибки", "Mistakes", "Errori"],
     bank_errors_n: ["ошиб.", "mistakes", "errori"],
     bank_all: ["Все задания", "All tasks", "Tutti"],
+    bank_correct_tasks: ["Решено верно", "Solved correctly", "Risolti correttamente"],
+    bank_no_correct: ["Здесь появятся задания с верными ответами.", "Tasks answered correctly will appear here.", "Qui appariranno gli esercizi risolti correttamente."],
+    bank_seq_right: ["Только верные", "Correct only", "Solo corretti"],
     bank_empty: ["Заданий пока нет.", "No tasks yet.", "Ancora nessun esercizio."],
     bank_no_errors: ["Ошибок нет. Так держать!", "No mistakes. Keep it up!", "Nessun errore!"],
     bank_no_favs: ["В избранном пока пусто. Нажмите «В избранное» на задании.", "Nothing saved yet.", "Nessun preferito."]
@@ -2404,8 +2407,31 @@
       "<form class=\"bt-form\" data-form=\"bankAnswer\" data-id=\"" + q.id + "\">" + (math && !locked ? mathField(field, q.id) + '<p class="auth-error" id="math-error-' + q.id + '" role="alert" hidden>' + t("math_incomplete") + '</p>' : field) + "<div class=\"bt-row\">" + button +
 "</div></form>" + solution + "</article>";
   }
+  const BANK_FILTERS = {
+    right: ["bank_correct_tasks", "bank_no_correct"],
+    wrong: ["bank_errors", "bank_no_errors"],
+    fav: ["bank_favs", "bank_no_favs"]
+  };
+  function matchesBankFilter(q, filter) {
+    if (filter === "fav") return state.bankFav.includes(q.id);
+    const result = state.bankProgress[q.id];
+    return !!result && result.status === filter;
+  }
+  function bankFilteredView(filter) {
+    const [title, empty] = BANK_FILTERS[filter];
+    const rows = state.bank.filter(function (q) { return matchesBankFilter(q, filter); }).map(function (q) {
+      const set = bankSet(q.set);
+      return '<li><a class="mrow" href="' + go("bank", set.id + "_" + filter + "_" + q.id) + '">' +
+        '<span class="mrow-main"><b>' + esc(q.topic || bankGroupName(set, bankGroup(q))) + '</b><span>' +
+        t("bank_set_" + set.id) + ' · ' + esc(bankGroupName(set, bankGroup(q))) + '</span><span>' +
+        esc(q.text) + '</span></span><span class="mrow-go">' + icon("chevron") + '</span></a></li>';
+    }).join("");
+    return '<a class="back" href="' + go("bank") + '">' + t("nav_bank") + '</a>' + head(t(title), "") +
+      '<section class="card">' + (rows ? '<ul class="mlist">' + rows + '</ul>' : '<p class="empty">' + t(empty) + '</p>') + '</section>';
+  }
   function viewSBank() {
     const parts = String(param).split("_"), set = bankSet(parts[0]), g = parts[1] || "", cur = parts[2] || "";
+    if (Object.hasOwn(BANK_FILTERS, param)) return bankFilteredView(param);
     if (!set) {
       const all = bankCount(state.bank);
       const cards = BANK_SETS.map(function (s) {
@@ -2420,10 +2446,10 @@
         return "<li><a class=\"mrow\" href=\"" + go("bank", s[0] + "_wrong") + "\"><span class=\"mrow-ico\">" + icon("alert") + "</span><span class=\"mrow-main\"><b>" + esc(s[1]) + "</b><span>" + t("bank_set_" + s[0]) + "</span></span><span class=\"tag tag--todo\">" + topics[k] + " " + t("bank_errors_n") + "</span><span class=\"mrow-go\">" + icon("chevron") + "</span></a></li>";
       }).join("");
       return head(t("nav_bank"), t("bank_sub")) +
-        stats([stat("star", "good", all.right, t("bank_right_lc")), stat("progress", "wine", pctOf(all.right, all.tried) + "%", t("bank_accuracy")), stat("alert", "accent", all.wrong, t("bank_to_fix")), stat("heart", "gold", state.bankFav.length, t("bank_favs"))]) +
+        stats([stat("star", "good", all.right, t("bank_right_lc"), go("bank", "right")), stat("progress", "wine", pctOf(all.right, all.tried) + "%", t("bank_accuracy")), stat("alert", "accent", all.wrong, t("bank_to_fix"), go("bank", "wrong")), stat("heart", "gold", state.bank.filter(function (q) { return matchesBankFilter(q, "fav"); }).length, t("bank_favs"), go("bank", "fav"))]) +
         "<div class=\"cgrid\">" + cards + "</div>" + (weak ? "<section class=\"card\">" + cardHead(t("bank_weak")) + "<ul class=\"mlist\">" + weak + "</ul></section>" : "");
     }
-    const special = { all: t("bank_all"), wrong: t("bank_errors"), fav: t("bank_favs") };
+    const special = { all: t("bank_all"), right: t("bank_correct_tasks"), wrong: t("bank_errors"), fav: t("bank_favs") };
     const tasks = bankTasks(set.id);
     if (!g) {
       const rows = bankGroups(set).map(function (gr) {
@@ -2433,21 +2459,18 @@
       }).join("");
       const c = bankCount(tasks);
       return "<a class=\"back\" href=\"" + go("bank") + "\">" + t("nav_bank") + "</a>" + head(t("bank_set_" + set.id), c.total + " " + t("tasks_n") + " · " + t("bank_right_lc") + " " + c.right + " · " + t("bank_errors").toLowerCase() + " " + c.wrong) +
-        chips(Object.keys(special).map(function (k) { return [k, special[k], k === "all" ? c.total : k === "wrong" ? c.wrong : tasks.filter(function (q) { return state.bankFav.indexOf(q.id) >= 0; }).length, go("bank", set.id + "_" + k)]; }), "") +
+        chips(Object.keys(special).map(function (k) { return [k, special[k], k === "all" ? c.total : tasks.filter(function (q) { return matchesBankFilter(q, k); }).length, go("bank", set.id + "_" + k)]; }), "") +
         "<section class=\"card\">" + (rows ? "<ul class=\"prows\">" + rows + "</ul>" : "<p class=\"empty\">" + t("bank_empty") + "</p>") + "</section>";
     }
-    /* решение подряд: последовательность — весь раздел по номерам, или только ошибки, или только избранное */
+    /* Решение подряд по номерам с учётом выбранного фильтра. */
     const order = bankGroups(set);
     const sorted = tasks.slice().sort(function (x, y) { return order.indexOf(bankGroup(x)) - order.indexOf(bankGroup(y)); });
-    const scope = special[g] ? g : "all";
-    let seq = sorted.filter(function (q) {
-      if (scope === "wrong") { const p = state.bankProgress[q.id]; return (p && p.status === "wrong") || q.id === cur; }
-      if (scope === "fav") return state.bankFav.indexOf(q.id) >= 0 || q.id === cur;
-      return true;
-    });
-    if (!special[g] && g) { const first = seq.filter(function (q) { return bankGroup(q) === g; })[0]; if (first && !cur) param = set.id + "_all_" + first.id; }
+    const filtered = Object.hasOwn(special, g);
+    const scope = filtered ? g : "all";
+    const seq = scope === "all" ? sorted : sorted.filter(function (q) { return matchesBankFilter(q, scope) || q.id === cur; });
+    if (!filtered && g) { const first = seq.find(function (q) { return bankGroup(q) === g; }); if (first && !cur) param = set.id + "_all_" + first.id; }
     const q = find(seq, String(param).split("_")[2]) || seq[0];
-    if (!q) return "<a class=\"back\" href=\"" + go("bank", set.id) + "\">" + t("bank_set_" + set.id) + "</a>" + head(esc(special[g] || ""), "") + "<section class=\"card\"><p class=\"empty\">" + t(scope === "wrong" ? "bank_no_errors" : scope === "fav" ? "bank_no_favs" : "bank_empty") + "</p></section>";
+    if (!q) return "<a class=\"back\" href=\"" + go("bank", set.id) + "\">" + t("bank_set_" + set.id) + "</a>" + head(esc(special[g] || ""), "") + "<section class=\"card\"><p class=\"empty\">" + t(scope === "all" ? "bank_empty" : BANK_FILTERS[scope][1]) + "</p></section>";
     const i = seq.indexOf(q), prev = seq[i - 1], next = seq[i + 1];
     const link = function (x) { return go("bank", set.id + "_" + scope + "_" + x.id); };
     const steps = "<nav class=\"bt-steps\" aria-label=\"" + t("bank_task") + "\">" + seq.map(function (x, k) {
@@ -2458,8 +2481,8 @@
     const nav = "<div class=\"bt-nav\">" + (prev ? "<a class=\"btn btn--line\" href=\"" + link(prev) + "\">← " + t("bank_prev") + "</a>" : "<span></span>") +
       "<span class=\"bt-pos\">" + (i + 1) + " " + t("bank_pos") + " " + seq.length + "</span>" +
       (next ? "<a class=\"btn " + (answered ? "btn--red" : "btn--line") + " bt-next\" href=\"" + link(next) + "\">" + t("bank_next") + " →</a>" : "<a class=\"btn " + (answered ? "btn--red" : "btn--line") + " bt-next\" href=\"" + go("bank", set.id) + "\">" + t("bank_finish") + "</a>") + "</div>";
-    const scopes = chips(["all", "wrong", "fav"].map(function (k) {
-      const list = k === "all" ? sorted : sorted.filter(function (x) { const p = state.bankProgress[x.id]; return k === "wrong" ? p && p.status === "wrong" : state.bankFav.indexOf(x.id) >= 0; });
+    const scopes = chips(Object.keys(special).map(function (k) {
+      const list = k === "all" ? sorted : sorted.filter(function (x) { return matchesBankFilter(x, k); });
       return [k, t("bank_seq_" + k), list.length, list.length ? go("bank", set.id + "_" + k + "_" + list[0].id) : go("bank", set.id + "_" + k)];
     }), scope);
     return "<a class=\"back\" href=\"" + go("bank", set.id) + "\">" + t("bank_set_" + set.id) + "</a>" + head(esc(bankGroupName(set, bankGroup(q))), t("bank_sub_list")) + scopes + steps + bankCard(q) + nav;
